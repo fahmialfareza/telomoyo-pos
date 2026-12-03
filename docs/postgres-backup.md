@@ -101,4 +101,4 @@ Backups are stored at:
 s3://<R2_BUCKET>/postgres/weekly/backup-<YYYYMMDDTHHMMSSZ>.dump.gz.age
 ```
 
-The workflow deletes backups older than 28 days after each run. It also deletes any unencrypted `*.dump.gz` object left from before encryption was enabled.
+Objects under `postgres/weekly/` are protected by an R2 bucket lock rule for 27 days, so nobody (including a leaked CI token) can delete or overwrite a recent backup. The workflow deletes backups older than 28 days after each run. It also deletes any unencrypted `*.dump.gz` object left from before encryption was enabled.
