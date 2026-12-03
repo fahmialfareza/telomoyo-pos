@@ -167,7 +167,7 @@ func exportQueryConditions(filter domain.TransactionFilter) ([]string, []any) {
 	search = strings.TrimPrefix(search, "TEST-TRX-")
 	search = strings.TrimPrefix(search, "TRX-")
 	if search != "" {
-		conditions = append(conditions, "t.id LIKE "+add(search+"%"))
+		conditions = append(conditions, "t.id LIKE "+add(likePrefix(search))+` ESCAPE '\'`)
 	}
 	if filter.From != nil {
 		conditions = append(conditions, "t.occurred_at >= "+add(*filter.From))
