@@ -16,12 +16,18 @@ type Reporting struct {
 	Exporter port.Exporter
 }
 
+const (
+	// ExportRowLimit caps one export at this many item lines.
+	ExportRowLimit = 10000
+	maxReportRange = 370 * 24 * time.Hour
+)
+
 func (r Reporting) Dashboard(ctx context.Context, principal domain.Principal, from, to time.Time, bucket string) (domain.Dashboard, error) {
 	defer observability.StartSegment(ctx, "Usecase.Reporting.Dashboard")()
 	if err := RequireTenant(principal); err != nil {
 		return domain.Dashboard{}, err
 	}
-	if !from.Before(to) || to.Sub(from) > 370*24*time.Hour {
+	if !from.Before(to) || to.Sub(from) > maxReportRange {
 		return domain.Dashboard{}, domain.Validation("Rentang laporan tidak valid", nil)
 	}
 	switch bucket {
@@ -49,14 +55,29 @@ func (r Reporting) Export(ctx context.Context, principal domain.Principal, forma
 			map[string]any{"field": "filters.paymentStatus"},
 		)
 	}
+	if filter.From != nil && filter.To != nil &&
+		(!filter.From.Before(*filter.To) || filter.To.Sub(*filter.From) > maxReportRange) {
+		return nil, "", domain.Validation(
+			"Rentang ekspor tidak valid. Pilih rentang paling lama 370 hari",
+			map[string]any{"field": "filters"},
+		)
+	}
 	if !principal.IsSuperadmin() {
 		filter.IncludeDeleted = false
 	}
 	filter.DataSpaceID = principal.EffectiveDataSpaceID()
-	filter.Limit = 10000
+	// Ask for one extra row so an oversized export fails clearly instead of
+	// silently returning a truncated financial report.
+	filter.Limit = ExportRowLimit + 1
 	rows, err := r.Repo.ExportRows(ctx, filter)
 	if err != nil {
 		return nil, "", err
+	}
+	if len(rows) > ExportRowLimit {
+		return nil, "", domain.Validation(
+			"Data ekspor terlalu banyak. Persempit rentang tanggal atau filter",
+			map[string]any{"field": "filters", "maxRows": ExportRowLimit},
+		)
 	}
 	tenancy, ok := r.Repo.(interface {
 		GetTenantProfile(context.Context, uuid.UUID) (domain.TenantProfile, error)

@@ -104,9 +104,18 @@ func (s *Store) Dashboard(ctx context.Context, dataSpaceID uuid.UUID, from, to t
 	return result, nil
 }
 
+const maxExportRows = 100000
+
 func (s *Store) ExportRows(ctx context.Context, filter domain.TransactionFilter) ([]domain.ExportRow, error) {
 	defer observability.StartSegment(ctx, "Postgres.ExportRows")()
 	conditions, args := exportQueryConditions(filter)
+	// The caller's limit bounds the rows; 100000 is a hard ceiling for any caller.
+	limit := filter.Limit
+	if limit <= 0 || limit > maxExportRows {
+		limit = maxExportRows
+	}
+	args = append(args, limit)
+	limitPlaceholder := fmt.Sprintf("$%d", len(args))
 	sql := `
 		SELECT t.id, t.occurred_at, t.current_revision,
 		       i.package_code, i.package_name, i.package_revision,
@@ -120,7 +129,7 @@ func (s *Store) ExportRows(ctx context.Context, filter domain.TransactionFilter)
 		JOIN users u ON u.id = t.origin_actor_id
 		WHERE ` + strings.Join(conditions, " AND ") + `
 		ORDER BY t.occurred_at, t.id, i.line_number
-		LIMIT 100000`
+		LIMIT ` + limitPlaceholder
 	rows, err := s.Pool.Query(ctx, sql, args...)
 	if err != nil {
 		return nil, dbError(err, "query export rows")
