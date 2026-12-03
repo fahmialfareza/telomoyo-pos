@@ -24,6 +24,7 @@ Each dump is encrypted with [age](https://age-encryption.org) before upload, so 
 
 1. On your own machine: `brew install age`, then `age-keygen -o telomoyo-backup-key.txt`.
 2. Store `telomoyo-backup-key.txt` in your password manager (offline copy too), then delete it from disk. Without it, backups cannot be restored.
+   The current key is stored in the owner's macOS login Keychain as `telomoyo-pos backup age key`; restore with `AGE_IDENTITY_FILE=<(security find-generic-password -s "telomoyo-pos backup age key" -w)`.
 3. Add the public key printed by `age-keygen` (`age1…`) as a repository **variable** (not a secret) named `BACKUP_AGE_RECIPIENT` under **Settings → Secrets and variables → Actions → Variables**.
 
 The workflow fails instead of uploading if `BACKUP_AGE_RECIPIENT` is missing or malformed.
@@ -98,4 +99,4 @@ Backups are stored at:
 s3://<R2_BUCKET>/postgres/weekly/backup-<YYYYMMDDTHHMMSSZ>.dump.gz.age
 ```
 
-The workflow deletes backups older than 28 days after each run.
+The workflow deletes backups older than 28 days after each run. It also deletes any unencrypted `*.dump.gz` object left from before encryption was enabled.

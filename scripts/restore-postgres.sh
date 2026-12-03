@@ -30,8 +30,10 @@ trap 'rm -rf "$WORK_DIR"' EXIT
 DUMP_FILE="${WORK_DIR}/restore.dump"
 
 if [[ "$BACKUP_FILE" == *.age ]]; then
-  if [[ -z "${AGE_IDENTITY_FILE:-}" || ! -f "$AGE_IDENTITY_FILE" ]]; then
-    echo "Encrypted backup: set AGE_IDENTITY_FILE to the backup private key file." >&2
+  # -r (not -f) so a process substitution from the macOS Keychain works:
+  #   AGE_IDENTITY_FILE=<(security find-generic-password -s "telomoyo-pos backup age key" -w)
+  if [[ -z "${AGE_IDENTITY_FILE:-}" || ! -r "$AGE_IDENTITY_FILE" ]]; then
+    echo "Encrypted backup: set AGE_IDENTITY_FILE to the backup private key (file or <(...))." >&2
     exit 1
   fi
   command -v age >/dev/null || { echo "age is not installed (brew install age)." >&2; exit 1; }
