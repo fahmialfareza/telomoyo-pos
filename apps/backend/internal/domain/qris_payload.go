@@ -48,6 +48,12 @@ func ValidateStaticQRIS(payload string) error {
 	if !merchant || len(values["63"]) != 4 || payload[len(payload)-8:len(payload)-4] != "6304" {
 		return invalid()
 	}
+	// The CRC tag must be the payload's last element, as the mobile parser
+	// requires. Otherwise a payload the server accepts could be rejected on
+	// every device (or the trailing bytes could belong to another field).
+	if prefix, prefixErr := qrisElements(payload[:len(payload)-8]); prefixErr != nil || prefix["63"] != "" {
+		return invalid()
+	}
 	crc := uint16(0xffff)
 	for _, b := range []byte(payload[:len(payload)-4]) {
 		crc ^= uint16(b) << 8
