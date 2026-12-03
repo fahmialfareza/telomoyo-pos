@@ -61,8 +61,16 @@ func (c *Cache) Ping(ctx context.Context) error {
 	return err
 }
 
+// sessionCacheTimeout caps each session-index call. The index is only an
+// optimisation: every request re-checks the session in PostgreSQL, so a slow
+// or sleeping Redis should fall back fast instead of spending the client's
+// cold-start retry budget on every authenticated request.
+const sessionCacheTimeout = 500 * time.Millisecond
+
 func (c *Cache) Get(ctx context.Context, tokenHash []byte) (uuid.UUID, bool) {
 	defer observability.StartSegment(ctx, "Redis.GetSession")()
+	ctx, cancel := context.WithTimeout(ctx, sessionCacheTimeout)
+	defer cancel()
 	value, err := c.client.Get(ctx, c.key(tokenHash)).Result()
 	if err != nil {
 		if err != redis.Nil {
@@ -79,6 +87,8 @@ func (c *Cache) Get(ctx context.Context, tokenHash []byte) (uuid.UUID, bool) {
 
 func (c *Cache) Set(ctx context.Context, tokenHash []byte, sessionID uuid.UUID) {
 	defer observability.StartSegment(ctx, "Redis.SetSession")()
+	ctx, cancel := context.WithTimeout(ctx, sessionCacheTimeout)
+	defer cancel()
 	if err := c.client.Set(ctx, c.key(tokenHash), sessionID.String(), c.ttl).Err(); err != nil {
 		observability.NoticeError(ctx, err, "set Redis session")
 	}
@@ -86,6 +96,8 @@ func (c *Cache) Set(ctx context.Context, tokenHash []byte, sessionID uuid.UUID) 
 
 func (c *Cache) Delete(ctx context.Context, tokenHash []byte) {
 	defer observability.StartSegment(ctx, "Redis.DeleteSession")()
+	ctx, cancel := context.WithTimeout(ctx, sessionCacheTimeout)
+	defer cancel()
 	if err := c.client.Del(ctx, c.key(tokenHash)).Err(); err != nil {
 		observability.NoticeError(ctx, err, "delete Redis session")
 	}
