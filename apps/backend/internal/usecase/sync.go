@@ -68,6 +68,15 @@ func (s Sync) apply(ctx context.Context, principal domain.Principal, operation d
 	if principal.TerminalID == nil || *principal.TerminalID != operation.TerminalID {
 		return syncError(ctx, result, domain.NewError(domain.CodeForbidden, "Sesi pengirim tidak terikat ke terminal operasi"))
 	}
+	// An operation is authorized with its origin actor's role, so only that
+	// account may upload it. Otherwise a holder of the terminal key could replay
+	// a queued operation under another user's historical session (for example
+	// the enrolling Superadmin's) and gain that user's edit and payment rights.
+	// The client never pushes another user's queue: leftover work is
+	// quarantined and can only be released by its original author.
+	if operation.OriginActorID != principal.UserID {
+		return syncError(ctx, result, domain.NewError(domain.CodeForbidden, "Operasi hanya dapat dikirim oleh pengguna yang membuatnya"))
+	}
 	publicKey, err := s.Repo.TerminalPublicKey(ctx, principal.TenantID, operation.TerminalID)
 	if err != nil {
 		return syncError(ctx, result, err)

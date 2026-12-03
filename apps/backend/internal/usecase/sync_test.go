@@ -85,7 +85,7 @@ func TestSyncDuplicateReplaysStoredResult(t *testing.T) {
 	terminalID := mutation.TerminalID
 	results, err := service.Push(context.Background(), domain.Principal{
 		ContextKind: domain.ContextTenant, TenantID: domain.InitialTenantID(), MembershipID: uuid.New(), DataSpaceID: domain.LiveDataSpaceID(),
-		UserID: uuid.New(), SessionID: uuid.New(), TerminalID: &terminalID,
+		UserID: mutation.OriginActorID, SessionID: uuid.New(), TerminalID: &terminalID,
 		Role: domain.RoleAdmin,
 	}, []domain.SyncMutation{mutation})
 	if err != nil {
@@ -110,7 +110,7 @@ func TestSyncConflictIsReturnedPerOperation(t *testing.T) {
 	terminalID := mutation.TerminalID
 	results, err := service.Push(context.Background(), domain.Principal{
 		ContextKind: domain.ContextTenant, TenantID: domain.InitialTenantID(), MembershipID: uuid.New(), DataSpaceID: domain.LiveDataSpaceID(),
-		UserID: uuid.New(), SessionID: uuid.New(), TerminalID: &terminalID,
+		UserID: mutation.OriginActorID, SessionID: uuid.New(), TerminalID: &terminalID,
 		Role: domain.RoleAdmin,
 	}, []domain.SyncMutation{mutation})
 	if err != nil {
@@ -151,5 +151,30 @@ func TestSyncUsesImmutableSessionDataSpace(t *testing.T) {
 	}
 	if repo.originSpace != dataSpaceID {
 		t.Fatalf("origin session validated in %s, want %s", repo.originSpace, dataSpaceID)
+	}
+}
+
+func TestSyncRejectsOperationsPushedByAnotherAccount(t *testing.T) {
+	t.Parallel()
+
+	mutation, publicKey := signedMutation(t)
+	repo := &syncRepository{
+		publicKey: publicKey, matches: true,
+		result: domain.StoredOperationResult{Status: 201, Response: json.RawMessage(`{}`)},
+	}
+	service := Sync{Repo: repo}
+	terminalID := mutation.TerminalID
+	// Same terminal and a validly signed operation, but submitted by a
+	// different account than the one that created it.
+	results, err := service.Push(context.Background(), domain.Principal{
+		ContextKind: domain.ContextTenant, TenantID: domain.InitialTenantID(), MembershipID: uuid.New(), DataSpaceID: domain.LiveDataSpaceID(),
+		UserID: uuid.New(), SessionID: uuid.New(), TerminalID: &terminalID,
+		Role: domain.RoleAdmin,
+	}, []domain.SyncMutation{mutation})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(results) != 1 || !domain.IsCode(results[0].Error, domain.CodeForbidden) || results[0].Replayed {
+		t.Fatalf("cross-account push result: %+v", results)
 	}
 }
