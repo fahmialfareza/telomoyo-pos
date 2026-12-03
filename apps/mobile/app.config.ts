@@ -65,13 +65,12 @@ const expoConfig = (config: ConfigContext["config"]): ExpoConfig => ({
       foregroundImage: "./assets/branding/adaptive-icon.png",
       monochromeImage: "./assets/branding/monochrome-icon.png",
     },
-    permissions: [
-      "android.permission.BLUETOOTH",
-      "android.permission.BLUETOOTH_ADMIN",
-      "android.permission.BLUETOOTH_CONNECT",
-      "android.permission.BLUETOOTH_SCAN",
-      "android.permission.ACCESS_FINE_LOCATION",
-    ],
+    // Bluetooth and location permissions come from the sewa-printer module's
+    // manifest, which scopes them narrowly (legacy Bluetooth and location only
+    // up to Android 11, BLUETOOTH_SCAN with neverForLocation). Re-declaring
+    // them here without those attributes would broaden them in the merged
+    // manifest.
+    permissions: [],
     blockedPermissions: [
       "android.permission.READ_MEDIA_IMAGES",
       "android.permission.READ_MEDIA_VIDEO",

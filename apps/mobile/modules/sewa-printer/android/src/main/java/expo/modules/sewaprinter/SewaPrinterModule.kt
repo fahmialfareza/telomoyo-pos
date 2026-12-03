@@ -28,6 +28,10 @@ class SewaPrinterModule : Module() {
     AsyncFunction("writeBluetooth") { payload: String ->
       val socket = bluetoothSocket
         ?: throw IllegalStateException("Printer Bluetooth belum tersambung")
+      // Bound one call; adapters.ts sends 512-byte chunks, so 16 KiB is ample.
+      if (payload.length > MAX_WRITE_BASE64_CHARS) {
+        throw IllegalArgumentException("Data cetak terlalu besar untuk satu pengiriman")
+      }
       val bytes = Base64.decode(payload, Base64.DEFAULT)
       // Dumb pipe: the JS layer (adapters.ts) is the single pacing layer and
       // already chunks with gaps plus a settle delay before disconnect, so a
@@ -107,4 +111,10 @@ class SewaPrinterModule : Module() {
         .createRfcommSocketToServiceRecord(sppUuid)
         .also { it.connect() }
   }
+
+  companion object {
+    private const val MAX_WRITE_BYTES = 16 * 1024
+    private const val MAX_WRITE_BASE64_CHARS = (MAX_WRITE_BYTES + 2) / 3 * 4 + 64
+  }
 }
+
