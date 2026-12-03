@@ -35,6 +35,13 @@
         "track": "internal",
         "applicationId": "com.fahmialfareza.sewamotorpos"
       }
+    },
+    "production-store": {
+      "android": {
+        "track": "production",
+        "releaseStatus": "completed",
+        "applicationId": "com.fahmialfareza.sewamotorpos"
+      }
     }
   }
 }
