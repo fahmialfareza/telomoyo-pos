@@ -21,6 +21,10 @@ This repository is public, so this file lists only the outcome. Full details are
 - Bearer sessions expire after an absolute lifetime (`SESSION_MAX_AGE`, 90 days by default).
 - Transaction exports have a 10,000-line cap and a 370-day range. An oversized export returns a clear error instead of being silently cut off.
 - The production proxy configuration now gives the login rate limiter the real client address.
+- Login takes the same time for unknown usernames, and the rate limiter updates its counters atomically.
+- Transaction search matches its input literally.
+- QRIS payloads must end with their checksum element, matching the mobile parser.
+- Operator tools require 12-character temporary passwords and an explicit confirmation, and no longer read a local `.env` implicitly. Unused secret settings were removed.
 
 ### Mobile (v1.2.1)
 
@@ -28,6 +32,10 @@ This repository is public, so this file lists only the outcome. Full details are
 - Exported sales CSV files are deleted on the next export, on logout and when switching business.
 - Release builds refuse a non-https API address, and release builds and update publishes fail if one is configured.
 - Crash reports are scrubbed of tokens, keys, payment payloads and phone numbers.
+- CSV exports also neutralise formulas after leading whitespace or in full-width form.
+- Sandbox recovery never overwrites or clears a newer login.
+- Keys of permanently revoked terminals are deleted from the device.
+- Bluetooth and location permissions use the printer module's narrower scope, and printer writes are size-capped (next store build).
 
 ### Operations
 
@@ -35,6 +43,7 @@ This repository is public, so this file lists only the outcome. Full details are
 - The backup workflow runs with no GitHub token permissions.
 - Release tags are restricted to repository administrators.
 - Backend tests run packages sequentially, so the shared test database no longer causes flaky runs.
+- CI actions and the Go build image are pinned to exact versions, and the PostgreSQL package key is verified by fingerprint.
 
 ### Dependencies
 
