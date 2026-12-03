@@ -1,6 +1,7 @@
 import {
   clearAuthNotice,
   clearSession,
+  replaceSession,
   writeSession,
 } from "@/security/secure-store";
 import type { Session } from "@/domain/types";
@@ -46,6 +47,28 @@ describe("serialized session persistence", () => {
     ]);
     expect(JSON.parse(mockStorage.get(sessionKey)!)).toEqual(replacement);
     expect(mockDelete).not.toHaveBeenCalled();
+  });
+
+  it("replaces a session only while the expected token is still stored", async () => {
+    await writeSession(original);
+    await expect(replaceSession(replacement, original.token)).resolves.toBe(
+      true,
+    );
+    expect(JSON.parse(mockStorage.get(sessionKey)!)).toEqual(replacement);
+
+    // A newer login is never overwritten by a late replacement.
+    const late = {
+      ...original,
+      sessionId: "late",
+      token: "late-token",
+    } as Session;
+    await expect(replaceSession(late, original.token)).resolves.toBe(false);
+    expect(JSON.parse(mockStorage.get(sessionKey)!)).toEqual(replacement);
+
+    // Nothing stored after a logout: nothing is written.
+    mockStorage.clear();
+    await expect(replaceSession(late, replacement.token)).resolves.toBe(false);
+    expect(mockStorage.has(sessionKey)).toBe(false);
   });
 
   it("does not restore an old policy or context from a background profile refresh", async () => {

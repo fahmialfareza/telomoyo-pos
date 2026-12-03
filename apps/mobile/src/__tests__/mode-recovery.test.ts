@@ -18,7 +18,7 @@ const mockClearLocalDatabase = jest.fn();
 const mockPrepareDatabaseForSession = jest.fn();
 const mockClearSession = jest.fn();
 const mockWriteAuthNotice = jest.fn();
-const mockWriteSession = jest.fn();
+const mockReplaceSession = jest.fn();
 const mockSetModeFromSession = jest.fn();
 const mockRunSync = jest.fn();
 
@@ -38,7 +38,7 @@ jest.mock("@/db/client", () => ({
 jest.mock("@/security/secure-store", () => ({
   clearSession: (...args: unknown[]) => mockClearSession(...args),
   writeAuthNotice: (...args: unknown[]) => mockWriteAuthNotice(...args),
-  writeSession: (...args: unknown[]) => mockWriteSession(...args),
+  replaceSession: (...args: unknown[]) => mockReplaceSession(...args),
 }));
 
 jest.mock("@/mode/mode-store", () => ({
@@ -95,7 +95,7 @@ describe("retired Sandbox recovery", () => {
     mockClearLocalDatabase.mockResolvedValue(undefined);
     mockClearSession.mockResolvedValue(undefined);
     mockWriteAuthNotice.mockResolvedValue(undefined);
-    mockWriteSession.mockResolvedValue(undefined);
+    mockReplaceSession.mockResolvedValue(true);
     mockPrepareDatabaseForSession.mockResolvedValue(undefined);
     mockApiRequest.mockResolvedValue(replacementResponse);
     mockRunSync.mockResolvedValue(syncSummary);
@@ -178,8 +178,9 @@ describe("retired Sandbox recovery", () => {
       token: sandboxSession.token,
       body: { mode: "sandbox" },
     });
-    expect(mockWriteSession).toHaveBeenCalledWith(
+    expect(mockReplaceSession).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId: "SANDBOX-SESSION-8" }),
+      sandboxSession.token,
     );
     expect(mockPrepareDatabaseForSession).toHaveBeenCalledWith(
       expect.objectContaining({ sandboxGeneration: 8 }),
@@ -207,7 +208,8 @@ describe("retired Sandbox recovery", () => {
     expect(mockClearSession).toHaveBeenCalledTimes(1);
     expect(mockClearLocalDatabase).toHaveBeenCalledWith(sandboxSession);
     expect(mockClearLocalDatabase).not.toHaveBeenCalledWith("production");
-    expect(mockWriteSession).not.toHaveBeenCalled();
+    expect(mockReplaceSession).not.toHaveBeenCalled();
+    expect(mockClearSession).toHaveBeenCalledWith(sandboxSession.token);
     expect(mockSetModeFromSession).toHaveBeenLastCalledWith(null);
     expect(mockWriteAuthNotice).toHaveBeenLastCalledWith(
       expect.stringContaining("pemulihan otomatis belum berhasil"),
@@ -228,8 +230,25 @@ describe("retired Sandbox recovery", () => {
     ).rejects.toThrow("Silakan masuk kembali");
 
     expect(mockRunSync).toHaveBeenCalledTimes(1);
-    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    // Clears only what this recovery owns: the retired and replacement tokens.
+    expect(mockClearSession).toHaveBeenCalledTimes(2);
+    expect(mockClearSession).toHaveBeenCalledWith(sandboxSession.token);
+    expect(mockClearSession).not.toHaveBeenCalledWith();
     expect(mockSetModeFromSession).toHaveBeenLastCalledWith(null);
+  });
+
+  it("never overwrites a session that changed during recovery", async () => {
+    mockReplaceSession.mockResolvedValueOnce(false);
+
+    await expect(
+      recoverRetiredSandboxGeneration(sandboxSession),
+    ).rejects.toThrow("Silakan masuk kembali");
+
+    expect(mockPrepareDatabaseForSession).not.toHaveBeenCalled();
+    expect(mockRunSync).not.toHaveBeenCalled();
+    // Only the retired token may be cleared; a newer login stays.
+    expect(mockClearSession).toHaveBeenCalledTimes(1);
+    expect(mockClearSession).toHaveBeenCalledWith(sandboxSession.token);
   });
 
   it("shares one server rotation between concurrent observers", async () => {

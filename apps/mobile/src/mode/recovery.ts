@@ -6,8 +6,8 @@ import { INITIAL_TENANT_ID, type DataMode, type Session } from "@/domain/types";
 import { bindServerTerminal } from "@/security/terminal-identity";
 import {
   clearSession,
+  replaceSession,
   writeAuthNotice,
-  writeSession,
 } from "@/security/secure-store";
 import { runSync, type SyncSummary } from "@/sync/engine";
 
@@ -86,7 +86,8 @@ export async function retireSandboxSession(session: Session): Promise<void> {
 
   let failure: unknown;
   try {
-    await clearSession();
+    // Only clear the retired session itself, never a newer login.
+    await clearSession(session.token);
   } catch (error) {
     failure = error;
   }
@@ -186,6 +187,7 @@ async function performRetiredSandboxRecovery(
   options: SandboxRecoveryOptions,
 ): Promise<SandboxRecoveryResult> {
   let ownedTransition: ModeTransitionLease | null = null;
+  let replacementToken: string | null = null;
   try {
     if (options.transitionLease) {
       if (!isModeTransitionLeaseActive(options.transitionLease)) {
@@ -208,7 +210,12 @@ async function performRetiredSandboxRecovery(
 
     // Persist and fully prepare/synchronize the replacement scope before any
     // caller is allowed to expose the authenticated tree again.
-    await writeSession(session);
+    // Swap in the replacement only if the retired session is still stored. A
+    // logout or a different login meanwhile must not be overwritten.
+    if (!(await replaceSession(session, retiredSession.token))) {
+      throw new Error("Sesi berubah selama pemulihan Sandbox");
+    }
+    replacementToken = session.token;
     await prepareDatabaseForSession(session);
     setModeFromSession(session);
     // Verify the device still holds this terminal's key before syncing, so a
@@ -251,7 +258,12 @@ async function performRetiredSandboxRecovery(
     // Recovery is deliberately fail-closed. The replacement endpoint is
     // one-time, so any incomplete local handoff returns the operator to login.
     setModeFromSession(null);
-    await clearSession().catch(() => undefined);
+    // Clear only sessions this recovery owns: the retired one, or the
+    // replacement it stored. A newer login stays untouched.
+    await clearSession(retiredSession.token).catch(() => undefined);
+    if (replacementToken) {
+      await clearSession(replacementToken).catch(() => undefined);
+    }
     await clearLocalDatabase(retiredSession).catch(() => undefined);
     await writeAuthNotice(SANDBOX_RECOVERY_ERROR).catch(() => undefined);
 

@@ -118,6 +118,25 @@ export async function writeSession(
   });
 }
 
+/**
+ * Replaces the stored session only if it is still the one identified by
+ * `expectedToken`. Returns false, writing nothing, when a logout or another
+ * login changed it in the meantime.
+ */
+export async function replaceSession(
+  next: Session,
+  expectedToken: string,
+): Promise<boolean> {
+  let replaced = false;
+  await serializeSessionWrite(async () => {
+    const current = await readJson<Session>(keys.session);
+    if (current?.token !== expectedToken) return;
+    await writeJson(keys.session, next);
+    replaced = true;
+  });
+  return replaced;
+}
+
 export async function clearSession(
   expectedToken?: string,
   notice?: string,
@@ -225,6 +244,16 @@ export async function preserveTerminalIdentity(
       `${keys.terminal}.${tenantId}.retired.${identity.serverTerminalId}`,
       identity,
     );
+}
+
+/** Deletes the retired key kept for a terminal the server revoked for good. */
+export async function deleteRetiredTerminalIdentity(
+  tenantId: string,
+  serverTerminalId: string,
+): Promise<void> {
+  await SecureStore.deleteItemAsync(
+    `${keys.terminal}.${tenantId}.retired.${serverTerminalId}`,
+  );
 }
 
 export async function readRetiredTerminalIdentity(
