@@ -29,6 +29,8 @@ This repository is public, so this file lists only the outcome. Full details are
 
 ### Mobile (v1.2.1)
 
+Shipped in build 27 to the Google Play internal testing track.
+
 - External deep links into app routes are ignored.
 - Exported sales CSV files are deleted on the next export, on logout and when switching business.
 - Release builds refuse a non-https API address, and release builds and update publishes fail if one is configured.
@@ -43,6 +45,8 @@ This repository is public, so this file lists only the outcome. Full details are
 
 - Weekly database backups are encrypted before upload. Older unencrypted backups were removed.
 - Backups connect with a dedicated read-only database role limited to this project's database.
+- Recent backups are protected by an object lock, so they cannot be deleted or overwritten before retention expires.
+- Unused and development-only settings were removed from the production environment.
 - The backup workflow runs with no GitHub token permissions.
 - Release tags are restricted to repository administrators.
 - Backend tests run packages sequentially, so the shared test database no longer causes flaky runs.
