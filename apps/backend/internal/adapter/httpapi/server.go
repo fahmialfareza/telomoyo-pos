@@ -285,8 +285,14 @@ func (s *Server) authenticate() gin.HandlerFunc {
 			// receives a principal for a revoked session.
 			isRecoveryRoute := c.Request.Method == http.MethodPost &&
 				c.FullPath() == "/api/v1/auth/switch-mode"
+			// Tenant-level revocations (membership, suspension, terminal) may
+			// list and switch contexts. Account-level cut-offs (password
+			// recovery, role or access change, disabled account) may only log
+			// out: they must not keep reading the account's tenant directory.
+			accountCutOff := domain.IsCode(err, domain.CodeAccountAccessChanged)
 			contextRecovery := auth.RecoverableTenantAccess && auth.Principal.SessionID != uuid.Nil &&
-				(c.FullPath() == "/api/v1/auth/contexts" || c.FullPath() == "/api/v1/auth/switch-context" || c.FullPath() == "/api/v1/auth/logout")
+				(c.FullPath() == "/api/v1/auth/logout" ||
+					(!accountCutOff && (c.FullPath() == "/api/v1/auth/contexts" || c.FullPath() == "/api/v1/auth/switch-context")))
 			if !contextRecovery && (!isRecoveryRoute ||
 				!domain.IsCode(err, domain.CodeSandboxGenerationRetired) ||
 				!auth.RecoverableRetiredSandbox || auth.Principal.SessionID == uuid.Nil ||

@@ -80,6 +80,19 @@ func (repository *retiredRecoveryRepository) GetUser(context.Context, uuid.UUID,
 	}, nil
 }
 
+// accountCutOffRepository models a session revoked for password recovery or an
+// account access change. The embedded nil port.Repository makes any handler
+// that reaches the repository panic, so the test also proves the handler was
+// never entered.
+type accountCutOffRepository struct {
+	port.Repository
+	principal domain.Principal
+}
+
+func (repository accountCutOffRepository) PrincipalByTokenHash(context.Context, []byte) (domain.Principal, error) {
+	return repository.principal, domain.NewError(domain.CodeAccountAccessChanged, "Akses akun telah berubah")
+}
+
 type retiredRecoveryTokens struct{}
 
 func (retiredRecoveryTokens) New() (string, []byte, error) {
@@ -299,6 +312,47 @@ func TestRetiredSandboxIdentityCanOnlyReachSwitchModeRecovery(t *testing.T) {
 	}
 	if errorEnvelope.Error.Code != domain.CodeSandboxGenerationRetired {
 		t.Fatalf("retired profile error = %q", errorEnvelope.Error.Code)
+	}
+}
+
+func TestAccountCutOffSessionCannotReadOrSwitchContexts(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	repository := accountCutOffRepository{principal: domain.Principal{
+		ContextKind: domain.ContextTenant, TenantID: domain.InitialTenantID(), MembershipID: uuid.New(),
+		UserID:    uuid.MustParse("00000000-0000-4000-8000-000000000720"),
+		SessionID: uuid.MustParse("00000000-0000-4000-8000-000000000721"),
+		Username:  "admin.reset", Role: domain.RoleAdmin, DataMode: domain.DataModeProduction,
+	}}
+	router := New(Dependencies{
+		Repo: repository,
+		Auth: usecase.Auth{
+			Repo: repository, Tokens: retiredRecoveryTokens{},
+			Sessions: &retiredRecoverySessionIndex{values: map[string]uuid.UUID{}},
+		},
+	})
+	for _, route := range []struct{ method, path, body string }{
+		{http.MethodGet, "/api/v1/auth/contexts", ""},
+		{http.MethodPost, "/api/v1/auth/switch-context", `{"tenantId":"` + domain.InitialTenantID().String() + `"}`},
+	} {
+		request := httptest.NewRequest(route.method, route.path, strings.NewReader(route.body))
+		request.Header.Set("Authorization", "Bearer revoked-token")
+		request.Header.Set("Content-Type", "application/json")
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		if response.Code != http.StatusUnauthorized {
+			t.Fatalf("%s %s status=%d body=%s", route.method, route.path, response.Code, response.Body.String())
+		}
+		var envelope struct {
+			Error struct {
+				Code string `json:"code"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &envelope); err != nil {
+			t.Fatal(err)
+		}
+		if envelope.Error.Code != domain.CodeAccountAccessChanged {
+			t.Fatalf("%s %s error = %q", route.method, route.path, envelope.Error.Code)
+		}
 	}
 }
 
