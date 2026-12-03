@@ -8,15 +8,25 @@ The workflow installs `postgresql-client-18`; `pg_dump` must be the same major v
 
 Add the following secrets to the GitHub repository under **Settings → Secrets and variables → Actions**:
 
-| Secret                 | Description                                                                                                                                                                       |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Secret                 | Description                                                                                                                                                                        |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `RAILWAY_DATABASE_URL` | Public connection string for the production database: the Postgres service's `DATABASE_PUBLIC_URL`, pointing at the telomoyo-pos database. A `*.railway.internal` host won't work. |
-| `R2_ACCOUNT_ID`        | Cloudflare account ID (found in the R2 dashboard)                                                                                                                                 |
-| `R2_BUCKET`            | R2 bucket name where backups are stored (`telomoyo-pos-database-backup`)                                                                                                         |
-| `R2_ACCESS_KEY_ID`     | R2 API token access key ID                                                                                                                                                        |
-| `R2_SECRET_ACCESS_KEY` | R2 API token secret access key                                                                                                                                                    |
+| `R2_ACCOUNT_ID`        | Cloudflare account ID (found in the R2 dashboard)                                                                                                                                  |
+| `R2_BUCKET`            | R2 bucket name where backups are stored (`telomoyo-pos-database-backup`)                                                                                                           |
+| `R2_ACCESS_KEY_ID`     | R2 API token access key ID                                                                                                                                                         |
+| `R2_SECRET_ACCESS_KEY` | R2 API token secret access key                                                                                                                                                     |
 
 The R2 API token needs **Object Read & Write** permission on the target bucket.
+
+### Encryption
+
+Each dump is encrypted with [age](https://age-encryption.org) before upload, so a leaked R2 object or token does not expose tenant data. CI holds only the public key; the private key stays offline.
+
+1. On your own machine: `brew install age`, then `age-keygen -o telomoyo-backup-key.txt`.
+2. Store `telomoyo-backup-key.txt` in your password manager (offline copy too), then delete it from disk. Without it, backups cannot be restored.
+3. Add the public key printed by `age-keygen` (`age1…`) as a repository **variable** (not a secret) named `BACKUP_AGE_RECIPIENT` under **Settings → Secrets and variables → Actions → Variables**.
+
+The workflow fails instead of uploading if `BACKUP_AGE_RECIPIENT` is missing or malformed.
 
 Use a bucket dedicated to this project. Backups are written to the un-namespaced `postgres/weekly/` prefix, and the retention step deletes everything under it older than 28 days, so a bucket shared with other projects would mix and prune their backups too.
 
@@ -32,6 +42,7 @@ Trigger a backup on demand from the GitHub Actions tab:
 ### Prerequisites
 
 - `postgresql-client` 18 or newer installed locally (`pg_dump`, `pg_restore`).
+- `age` installed locally and the backup private key file (`AGE_IDENTITY_FILE`).
 - A target database URL you control.
 
 ### Steps
@@ -40,7 +51,8 @@ Trigger a backup on demand from the GitHub Actions tab:
 
 ```bash
 RESTORE_DATABASE_URL="postgresql://user:pass@host:5432/targetdb" \
-  ./scripts/restore-postgres.sh path/to/backup-20260504T020012Z.dump.gz
+AGE_IDENTITY_FILE=path/to/telomoyo-backup-key.txt \
+  ./scripts/restore-postgres.sh path/to/backup-20260504T020012Z.dump.gz.age
 ```
 
 **Option B — download from R2 first, then restore:**
@@ -51,16 +63,17 @@ aws configure
 
 # Download the backup
 aws s3 cp \
-  "s3://<R2_BUCKET>/postgres/weekly/backup-20260504T020012Z.dump.gz" \
-  ./backup.dump.gz \
+  "s3://<R2_BUCKET>/postgres/weekly/backup-20260504T020012Z.dump.gz.age" \
+  ./backup.dump.gz.age \
   --endpoint-url "https://<R2_ACCOUNT_ID>.r2.cloudflarestorage.com"
 
 # Restore
 RESTORE_DATABASE_URL="postgresql://user:pass@host:5432/targetdb" \
-  ./scripts/restore-postgres.sh ./backup.dump.gz
+AGE_IDENTITY_FILE=path/to/telomoyo-backup-key.txt \
+  ./scripts/restore-postgres.sh ./backup.dump.gz.age
 ```
 
-The restore script decompresses the archive and calls `pg_restore --clean --if-exists`, which drops existing objects before recreating them. Point it at a staging or development database to avoid touching production.
+Backups made before encryption was enabled (`*.dump.gz`) restore without `AGE_IDENTITY_FILE`. The restore script decrypts and decompresses the archive and calls `pg_restore --clean --if-exists`, which drops existing objects before recreating them. Point it at a staging or development database to avoid touching production.
 
 ## Verification
 
@@ -74,7 +87,7 @@ psql "$RESTORE_DATABASE_URL" -c "SELECT COUNT(*) FROM data_spaces;"  # spot-chec
 To verify a backup file without restoring:
 
 ```bash
-gunzip -c backup.dump.gz | pg_restore --list | head -40
+age --decrypt --identity telomoyo-backup-key.txt backup.dump.gz.age | gunzip -c | pg_restore --list | head -40
 ```
 
 ## Backup Location
@@ -82,7 +95,7 @@ gunzip -c backup.dump.gz | pg_restore --list | head -40
 Backups are stored at:
 
 ```
-s3://<R2_BUCKET>/postgres/weekly/backup-<YYYYMMDDTHHMMSSZ>.dump.gz
+s3://<R2_BUCKET>/postgres/weekly/backup-<YYYYMMDDTHHMMSSZ>.dump.gz.age
 ```
 
 The workflow deletes backups older than 28 days after each run.

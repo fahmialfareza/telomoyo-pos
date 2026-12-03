@@ -24,7 +24,7 @@ jobs:
           echo "deb [signed-by=/usr/share/keyrings/postgresql.gpg] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
             | sudo tee /etc/apt/sources.list.d/pgdg.list
           sudo apt-get update -qq
-          sudo apt-get install -y postgresql-client-18
+          sudo apt-get install -y postgresql-client-18 age
           echo "/usr/lib/postgresql/18/bin" >> "$GITHUB_PATH"
 
       - name: Wake up database
@@ -72,6 +72,23 @@ jobs:
           echo "pg_dump failed after ${MAX_ATTEMPTS} attempts." >&2
           exit 1
 
+      # The dump holds every tenant's data, credential hashes and audit history.
+      # Encrypt it to an age public key held as a repository variable; the
+      # private key never touches CI. Fail rather than upload plaintext.
+      - name: Encrypt backup
+        env:
+          BACKUP_AGE_RECIPIENT: ${{ vars.BACKUP_AGE_RECIPIENT }}
+        run: |
+          if [[ ! "$BACKUP_AGE_RECIPIENT" =~ ^age1[0-9a-z]+$ ]]; then
+            echo "BACKUP_AGE_RECIPIENT is not set to an age public key (age1...); refusing to upload an unencrypted backup." >&2
+            exit 1
+          fi
+          age --encrypt --recipient "$BACKUP_AGE_RECIPIENT" \
+            --output "${BACKUP_FILE}.age" "$BACKUP_FILE"
+          rm -f "$BACKUP_FILE"
+          echo "PLAINTEXT_FILE=${BACKUP_FILE}" >> "$GITHUB_ENV"
+          echo "BACKUP_FILE=${BACKUP_FILE}.age" >> "$GITHUB_ENV"
+
       - name: Upload to Cloudflare R2
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -107,4 +124,4 @@ jobs:
 
       - name: Clean up local backup
         if: always()
-        run: rm -f "$BACKUP_FILE"
+        run: rm -f "$BACKUP_FILE" "${PLAINTEXT_FILE:-}"
