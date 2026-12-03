@@ -22,6 +22,7 @@ This repository is public, so this file lists only the outcome. Full details are
 - Transaction exports have a 10,000-line cap and a 370-day range. An oversized export returns a clear error instead of being silently cut off.
 - The production proxy configuration now gives the login rate limiter the real client address.
 - Login takes the same time for unknown usernames, and the rate limiter updates its counters atomically.
+- Under heavy login load, password hashing sheds requests with a retryable "busy" response instead of queueing them indefinitely. A slow cache falls back to the database within half a second.
 - Transaction search matches its input literally.
 - QRIS payloads must end with their checksum element, matching the mobile parser.
 - Operator tools require 12-character temporary passwords and an explicit confirmation, and no longer read a local `.env` implicitly. Unused secret settings were removed.
@@ -35,11 +36,13 @@ This repository is public, so this file lists only the outcome. Full details are
 - CSV exports also neutralise formulas after leading whitespace or in full-width form.
 - Sandbox recovery never overwrites or clears a newer login.
 - Keys of permanently revoked terminals are deleted from the device.
-- Bluetooth and location permissions use the printer module's narrower scope, and printer writes are size-capped (next store build).
+- Bluetooth and location permissions use the printer module's narrower scope, and printer writes are size-capped.
+- Release builds no longer include the extra development link scheme, and printer error details are shown as bounded plain text.
 
 ### Operations
 
 - Weekly database backups are encrypted before upload. Older unencrypted backups were removed.
+- Backups connect with a dedicated read-only database role limited to this project's database.
 - The backup workflow runs with no GitHub token permissions.
 - Release tags are restricted to repository administrators.
 - Backend tests run packages sequentially, so the shared test database no longer causes flaky runs.

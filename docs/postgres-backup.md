@@ -18,6 +18,8 @@ Add the following secrets to the GitHub repository under **Settings → Secrets 
 
 The R2 API token needs **Object Read & Write** permission on the target bucket.
 
+`RAILWAY_DATABASE_URL` connects as `telomoyo_backup`, a read-only role, not as the superuser. That role can log in to the `telomoyo-pos` database only, reads its tables and sequences (including tables created later, through default privileges), defaults to read-only transactions, and is limited to 3 connections. To rotate its password: `ALTER ROLE telomoyo_backup PASSWORD '…'` as `postgres`, then update the secret.
+
 ### Encryption
 
 Each dump is encrypted with [age](https://age-encryption.org) before upload, so a leaked R2 object or token does not expose tenant data. CI holds only the public key; the private key stays offline.
