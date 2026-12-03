@@ -1,4 +1,3 @@
-import { File, Paths } from "expo-file-system";
 import * as Sharing from "expo-sharing";
 
 import {
@@ -7,6 +6,7 @@ import {
 } from "@/db/repositories";
 import { paymentMethodLabel } from "@/domain/payments";
 import type { DataMode, LocalScope, SyncState } from "@/domain/types";
+import { createExportFile } from "@/reports/export-files";
 import { toCsv, type CsvCell } from "@/utils/csv";
 import { displayTransactionId, formatJakartaDateTime } from "@/utils/format";
 import type { ReportingRange } from "@/utils/time";
@@ -56,7 +56,10 @@ export function buildTransactionsCsv(
 }
 
 /** Writes the period's paid sales to a cache file and opens the Android share
- * sheet (WhatsApp, Drive, email). Returns false when the period is empty. */
+ * sheet (WhatsApp, Drive, email). Returns false when the period is empty.
+ * The file is not deleted right after sharing because the receiving app may
+ * read it after the sheet closes; it is removed by the next export, logout,
+ * or business switch instead. */
 export async function shareTransactionsCsv({
   range,
   fileLabel,
@@ -71,8 +74,7 @@ export async function shareTransactionsCsv({
   const lines = await listTransactionsForExport(range, scope);
   if (lines.length === 0) return false;
   const prefix = dataMode === "sandbox" ? "uji-" : "";
-  const file = new File(Paths.cache, `${prefix}penjualan-${fileLabel}.csv`);
-  file.create({ overwrite: true });
+  const file = createExportFile(`${prefix}penjualan-${fileLabel}.csv`);
   await file.write(buildTransactionsCsv(lines, dataMode));
   await Sharing.shareAsync(file.uri, {
     mimeType: "text/csv",

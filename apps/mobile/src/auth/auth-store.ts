@@ -27,6 +27,7 @@ import {
   type Session,
 } from "@/domain/types";
 import { setModeFromSession, useModeStore } from "@/mode/mode-store";
+import { clearExportedReportFiles } from "@/reports/export-files";
 import {
   beginModeTransition,
   beginModeSafeLocalAccess,
@@ -471,6 +472,8 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       });
       replacement = sessionFromLoginResponse(result);
       await persistSession(replacement, set);
+      // A report exported for the previous business must not stay on disk.
+      clearExportedReportFiles();
       set({ scopeLocked: false, terminalEnrolled: false });
       if (!replacement.contextKind || replacement.contextKind === "tenant") {
         await markScopeRevalidated(replacement);
@@ -830,6 +833,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
           token: session.token,
         });
       }
+      clearExportedReportFiles();
       try {
         await clearSession(session.token);
       } catch (error) {
@@ -907,6 +911,7 @@ async function invalidateSession(token: string, code: string): Promise<void> {
     if (!session.contextKind || session.contextKind === "tenant")
       await quarantineScope(session, accountChanged ? code : "SESSION_INVALID");
     if (!stillCurrent()) return;
+    clearExportedReportFiles();
     await clearSession(token, message);
     if (stillCurrent()) {
       setModeFromSession(null);
