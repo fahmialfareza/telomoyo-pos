@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/fahmialfareza/sewa-motor-app/apps/backend/internal/domain"
@@ -48,6 +49,9 @@ func (a Auth) Login(ctx context.Context, input domain.LoginInput) (domain.LoginR
 	user, err := a.Repo.UserForLogin(ctx, input.Username)
 	if err != nil {
 		if domain.IsCode(err, domain.CodeNotFound) {
+			// Spend the same password-hashing work as a real account so response
+			// time does not reveal which usernames exist.
+			a.verifyAgainstDummyHash(input.Password)
 			return domain.LoginResult{}, domain.NewError(domain.CodeInvalidCredentials, "Username atau kata sandi salah")
 		}
 		return domain.LoginResult{}, err
@@ -368,6 +372,26 @@ func (a Auth) sessionExpired(principal domain.Principal) bool {
 
 func errSessionExpired() error {
 	return domain.NewError(domain.CodeUnauthorized, "Sesi telah kedaluwarsa. Masuk kembali untuk melanjutkan")
+}
+
+var (
+	dummyHashOnce sync.Once
+	dummyHash     string
+)
+
+// verifyAgainstDummyHash runs one password verification against a fixed hash
+// from the configured hasher, so unknown usernames cost the same as known
+// ones. The result is discarded.
+func (a Auth) verifyAgainstDummyHash(password string) {
+	if a.Passwords == nil {
+		return
+	}
+	dummyHashOnce.Do(func() {
+		dummyHash, _ = a.Passwords.Hash("telomoyo-dummy-password-for-timing")
+	})
+	if dummyHash != "" {
+		_, _ = a.Passwords.Verify(password, dummyHash)
+	}
 }
 
 func tenantAccessError(err error) bool {

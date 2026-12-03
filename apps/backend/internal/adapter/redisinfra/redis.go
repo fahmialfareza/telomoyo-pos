@@ -98,19 +98,24 @@ func (c *Cache) key(tokenHash []byte) string {
 func (c *Cache) Allow(ctx context.Context, key string, limit int, window time.Duration) (bool, error) {
 	defer observability.StartSegment(ctx, "Redis.AllowRateLimit")()
 	redisKey := keyPrefix + "rate:" + key
-	count, err := c.client.Incr(ctx, redisKey).Result()
+	// Increment and set the expiry in one atomic script. With separate INCR and
+	// EXPIRE calls, a failed EXPIRE left a counter with no TTL that locked the
+	// key out until someone deleted it by hand.
+	count, err := rateLimitScript.Run(ctx, c.client, []string{redisKey}, window.Milliseconds()).Int64()
 	if err != nil {
 		observability.NoticeError(ctx, err, "increment Redis rate limit")
 		return true, err
 	}
-	if count == 1 {
-		if err := c.client.Expire(ctx, redisKey, window).Err(); err != nil {
-			observability.NoticeError(ctx, err, "expire Redis rate limit")
-			return true, err
-		}
-	}
 	return count <= int64(limit), nil
 }
+
+var rateLimitScript = redis.NewScript(`
+local count = redis.call("INCR", KEYS[1])
+if count == 1 or redis.call("PTTL", KEYS[1]) < 0 then
+  redis.call("PEXPIRE", KEYS[1], ARGV[1])
+end
+return count
+`)
 
 type Noop struct{}
 
