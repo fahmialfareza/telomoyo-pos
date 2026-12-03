@@ -82,6 +82,10 @@ const expoConfig = (config: ConfigContext["config"]): ExpoConfig => ({
   },
   plugins: [
     "expo-router",
+    // Dev builds use the app's own `sewamotor` scheme for dev-client links.
+    // The generated `exp+telomoyo-pos` scheme would otherwise also ship in
+    // release builds as a second externally reachable link entry.
+    ["expo-dev-client", { addGeneratedScheme: false }],
     "expo-status-bar",
     [
       "expo-splash-screen",

@@ -27,6 +27,12 @@ export default function PrintFailureScreen() {
   const router = useRouter();
   const { session } = useAuth();
   const uncertain = status === "unknown";
+  // The detail comes from the printer adapter via in-app navigation (external
+  // links are ignored). Still render it as bounded, single-line plain text.
+  const detail = message
+    ?.replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .trim()
+    .slice(0, 300);
 
   return (
     <AppScreen>
@@ -46,7 +52,7 @@ export default function PrintFailureScreen() {
       <Card style={responsive.card}>
         <Text style={responsiveText.label}>Detail printer</Text>
         <Text style={responsive.message}>
-          {message ?? "Tidak ada detail tambahan."}
+          {detail || "Tidak ada detail tambahan."}
         </Text>
         {uncertain ? (
           <Text style={responsive.warning}>
