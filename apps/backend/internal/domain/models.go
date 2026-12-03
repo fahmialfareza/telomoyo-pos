@@ -95,6 +95,7 @@ type Principal struct {
 	IsPlatformAdmin    bool              `json:"isPlatformAdmin"`
 	LegacyOrigin       bool              `json:"-"`
 	UserCreatedAt      time.Time         `json:"-"`
+	SessionCreatedAt   time.Time         `json:"-"`
 	UserUpdatedAt      time.Time         `json:"-"`
 	Terminal           *Terminal         `json:"-"`
 	UserID             uuid.UUID         `json:"userId"`

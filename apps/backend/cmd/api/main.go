@@ -110,6 +110,7 @@ func run() error {
 		Sessions: sessionIndex, Limiter: limiter,
 		RateLimit: cfg.LoginRateLimit, RateWindow: cfg.LoginRateWindow,
 		SandboxEnabled: cfg.SandboxEnabled,
+		SessionMaxAge:  cfg.SessionMaxAge,
 	}
 	transactions := usecase.Transactions{Repo: store, Clock: port.SystemClock{}}
 	sandbox := usecase.Sandbox{

@@ -104,7 +104,7 @@ func principalBySessionRow(ctx context.Context, query rowQuerier, sessionID uuid
 	var revokedReason string
 	var terminalActive, accountActive bool
 	err := query.QueryRow(ctx, `
-		SELECT u.id, s.id, s.terminal_id, u.full_name, u.username, u.role, u.must_change_password,
+		SELECT u.id, s.id, s.created_at, s.terminal_id, u.full_name, u.username, u.role, u.must_change_password,
 		       COALESCE(ds.id,'00000000-0000-0000-0000-000000000000'), COALESCE(ds.mode,''),
 		       CASE WHEN ds.mode = 'sandbox' THEN ds.generation ELSE 0 END,
 		       s.context_kind, COALESCE(s.tenant_id,'00000000-0000-0000-0000-000000000000'),
@@ -126,7 +126,7 @@ func principalBySessionRow(ctx context.Context, query rowQuerier, sessionID uuid
 		`,
 		sessionID, tokenHash,
 	).Scan(
-		&principal.UserID, &principal.SessionID, &principal.TerminalID,
+		&principal.UserID, &principal.SessionID, &principal.SessionCreatedAt, &principal.TerminalID,
 		&principal.FullName, &principal.Username, &principal.Role, &principal.MustChangePassword,
 		&principal.DataSpaceID, &principal.DataMode, &principal.SandboxGeneration,
 		&principal.ContextKind, &principal.TenantID, &principal.MembershipID,

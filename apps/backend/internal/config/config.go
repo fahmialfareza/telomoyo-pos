@@ -27,6 +27,7 @@ type Config struct {
 	LogLevel                    string
 	ShutdownTimeout             time.Duration
 	SessionCacheTTL             time.Duration
+	SessionMaxAge               time.Duration
 	LoginRateLimit              int
 	LoginRateWindow             time.Duration
 	PasswordHashConcurrency     int
@@ -105,6 +106,10 @@ func Load() (Config, error) {
 	}
 	if cfg.SessionCacheTTL, err = time.ParseDuration(env("SESSION_CACHE_TTL", "15m")); err != nil {
 		return Config{}, fmt.Errorf("SESSION_CACHE_TTL: %w", err)
+	}
+	// Absolute bearer-session lifetime; 0 disables expiry.
+	if cfg.SessionMaxAge, err = time.ParseDuration(env("SESSION_MAX_AGE", "2160h")); err != nil || cfg.SessionMaxAge < 0 {
+		return Config{}, fmt.Errorf("SESSION_MAX_AGE must be a non-negative duration (0 disables)")
 	}
 	if cfg.LoginRateLimit, err = strconv.Atoi(env("LOGIN_RATE_LIMIT", "10")); err != nil || cfg.LoginRateLimit < 1 {
 		return Config{}, fmt.Errorf("LOGIN_RATE_LIMIT must be a positive integer")

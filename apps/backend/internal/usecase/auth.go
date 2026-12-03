@@ -21,6 +21,10 @@ type Auth struct {
 	RateLimit      int
 	RateWindow     time.Duration
 	SandboxEnabled bool
+	// SessionMaxAge is the absolute lifetime of a bearer session. Zero disables it.
+	SessionMaxAge time.Duration
+	// Now is the clock used for expiry; nil means time.Now.
+	Now func() time.Time
 }
 
 type Authentication struct {
@@ -153,6 +157,10 @@ func (a Auth) Authenticate(ctx context.Context, rawToken string) (Authentication
 	}
 	if sessionID, ok := a.Sessions.Get(ctx, tokenHash); ok {
 		principal, repoErr := a.Repo.PrincipalBySession(ctx, sessionID, tokenHash)
+		if a.sessionExpired(principal) {
+			a.Sessions.Delete(ctx, tokenHash)
+			return Authentication{}, errSessionExpired()
+		}
 		if repoErr == nil {
 			return Authentication{Principal: principal, TokenHash: tokenHash}, nil
 		}
@@ -178,6 +186,9 @@ func (a Auth) Authenticate(ctx context.Context, rawToken string) (Authentication
 		a.Sessions.Delete(ctx, tokenHash)
 	}
 	principal, err := a.Repo.PrincipalByTokenHash(ctx, tokenHash)
+	if a.sessionExpired(principal) {
+		return Authentication{}, errSessionExpired()
+	}
 	if err != nil {
 		if tenantAccessError(err) && principal.SessionID != uuid.Nil {
 			return Authentication{Principal: principal, TokenHash: tokenHash, RecoverableTenantAccess: true}, err
@@ -339,6 +350,24 @@ func RequireTenant(principal domain.Principal) error {
 		return domain.NewError(domain.CodeContextRequired, "Pilih bisnis yang aktif sebelum melanjutkan")
 	}
 	return nil
+}
+
+// sessionExpired reports whether a loaded session is past its absolute
+// lifetime. It runs before any recovery handling, so an expired session can
+// neither authenticate nor recover through switch-context or switch-mode.
+func (a Auth) sessionExpired(principal domain.Principal) bool {
+	if a.SessionMaxAge <= 0 || principal.SessionCreatedAt.IsZero() {
+		return false
+	}
+	now := time.Now
+	if a.Now != nil {
+		now = a.Now
+	}
+	return now().Sub(principal.SessionCreatedAt) > a.SessionMaxAge
+}
+
+func errSessionExpired() error {
+	return domain.NewError(domain.CodeUnauthorized, "Sesi telah kedaluwarsa. Masuk kembali untuk melanjutkan")
 }
 
 func tenantAccessError(err error) bool {
