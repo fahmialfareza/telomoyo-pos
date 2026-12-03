@@ -15,7 +15,12 @@ import (
 
 func main() {
 	manifestPath := flag.String("manifest", "bootstrap-users.json", "path to the uncommitted bootstrap secret manifest")
+	confirm := flag.Bool("confirm", false, "required: confirm that DATABASE_URL is the intended database")
 	flag.Parse()
+	if !*confirm {
+		slog.Error("refusing to run without -confirm; check DATABASE_URL points at the intended database")
+		os.Exit(2)
+	}
 	body, err := os.ReadFile(*manifestPath)
 	if err != nil {
 		slog.Error("read bootstrap manifest", "error", err)

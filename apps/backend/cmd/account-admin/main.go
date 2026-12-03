@@ -20,7 +20,6 @@ import (
 	"github.com/fahmialfareza/sewa-motor-app/apps/backend/internal/observability"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
-	"github.com/joho/godotenv"
 )
 
 type options struct{ username, action, reason, operator string }
@@ -65,8 +64,8 @@ func readPassword(input io.Reader) (string, error) {
 		return "", errors.New("could not read temporary password from stdin")
 	}
 	password := strings.TrimSuffix(strings.TrimSuffix(string(body), "\n"), "\r")
-	if len(password) < 8 || len(password) > 256 || strings.ContainsAny(password, "\r\n") || strings.TrimSpace(password) == "" {
-		return "", errors.New("stdin must contain one temporary password of 8–256 bytes")
+	if len(password) < 12 || len(password) > 256 || strings.ContainsAny(password, "\r\n") || strings.TrimSpace(password) == "" {
+		return "", errors.New("stdin must contain one temporary password of 12–256 bytes")
 	}
 	return password, nil
 }
@@ -87,9 +86,8 @@ func run(args []string, input io.Reader, output io.Writer) error {
 			return errors.New("could not hash temporary password")
 		}
 	}
-	if err = godotenv.Load(); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return errors.New("could not load backend environment")
-	}
+	// Read only the explicit environment (for example `railway run`); never an
+	// implicit ./.env that could silently point at a different database.
 	cfg, err := config.Load()
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)

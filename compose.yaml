@@ -65,8 +65,6 @@ services:
       LOGIN_RATE_WINDOW: ${LOGIN_RATE_WINDOW:-1m}
       PASSWORD_HASH_CONCURRENCY: ${PASSWORD_HASH_CONCURRENCY:-1}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
-      SESSION_TOKEN_PEPPER: ${SESSION_TOKEN_PEPPER:-development-session-pepper-change-me}
-      TERMINAL_ENROLLMENT_SECRET: ${TERMINAL_ENROLLMENT_SECRET:-development-enrollment-secret-change-me}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     depends_on:

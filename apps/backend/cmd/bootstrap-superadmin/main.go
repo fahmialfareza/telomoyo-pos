@@ -53,8 +53,8 @@ func readPassword(input io.Reader) (string, error) {
 		return "", errors.New("could not read temporary password from stdin")
 	}
 	password := strings.TrimSuffix(strings.TrimSuffix(string(body), "\n"), "\r")
-	if len(password) < 8 || len(password) > 256 || strings.ContainsAny(password, "\r\n") || strings.TrimSpace(password) == "" {
-		return "", errors.New("stdin must contain one temporary password of 8–256 bytes")
+	if len(password) < 12 || len(password) > 256 || strings.ContainsAny(password, "\r\n") || strings.TrimSpace(password) == "" {
+		return "", errors.New("stdin must contain one temporary password of 12–256 bytes")
 	}
 	return password, nil
 }

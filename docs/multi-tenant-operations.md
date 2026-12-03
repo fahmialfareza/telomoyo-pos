@@ -113,7 +113,7 @@ printf '%s' "$temporary_password" | pnpm --filter @sewa-motor/backend account:ad
 unset temporary_password
 ```
 
-Use a unique temporary password of 8–256 bytes. Recovery sets
+Use a unique temporary password of 12–256 bytes. Recovery sets
 `must_change_password=true` and revokes account, tenant, and historical platform
 sessions with `password_recovered`; role changes use `account_access_changed`.
 Sign in online and change the temporary password where required. Neither

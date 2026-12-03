@@ -37,7 +37,7 @@ func TestParseOptionsRequiresExplicitSafeProductionIdentity(t *testing.T) {
 }
 
 func TestReadPasswordAcceptsOneBoundedLineOnly(t *testing.T) {
-	for _, password := range []string{"12345678", strings.Repeat("x", 256), " with significant spaces "} {
+	for _, password := range []string{"123456789012", strings.Repeat("x", 256), " with significant spaces "} {
 		for _, ending := range []string{"", "\n", "\r\n"} {
 			got, err := readPassword(strings.NewReader(password + ending))
 			if err != nil || got != password {
@@ -45,7 +45,7 @@ func TestReadPasswordAcceptsOneBoundedLineOnly(t *testing.T) {
 			}
 		}
 	}
-	for _, password := range []string{"", "short", strings.Repeat("x", 257), "        ", "12345678\n12345678", "12345678\n\n"} {
+	for _, password := range []string{"", "short", "elevenchars", strings.Repeat("x", 257), "        ", "12345678\n12345678", "12345678\n\n"} {
 		if _, err := readPassword(strings.NewReader(password)); err == nil {
 			t.Fatal("invalid stdin password accepted")
 		}

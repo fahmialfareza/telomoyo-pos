@@ -42,13 +42,13 @@ func TestRetiredPlatformActionsFailBeforeReadingCredentials(t *testing.T) {
 }
 
 func TestReadPasswordPreservesOneLineAndBounds(t *testing.T) {
-	for _, input := range []string{"password123", "password123\n", "password123\r\n"} {
+	for _, input := range []string{"password1234", "password1234\n", "password1234\r\n"} {
 		got, err := readPassword(strings.NewReader(input))
-		if got != "password123" || err != nil {
+		if got != "password1234" || err != nil {
 			t.Fatalf("password line parsing failed: %v", err)
 		}
 	}
-	for _, input := range []string{"", "short", "        ", "password123\nextra", strings.Repeat("x", 257), strings.Repeat("x", 256) + "\nextra"} {
+	for _, input := range []string{"", "short", "elevenchars", "        ", "password123\nextra", strings.Repeat("x", 257), strings.Repeat("x", 256) + "\nextra"} {
 		if _, err := readPassword(strings.NewReader(input)); err == nil {
 			t.Fatal("accepted invalid password input")
 		}

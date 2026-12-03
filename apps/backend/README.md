@@ -377,7 +377,7 @@ characters. Keep it outside Git, then run:
 
 ```sh
 DATABASE_URL='postgres://...' \
-  go run ./apps/backend/cmd/bootstrap -manifest /secure/path/bootstrap-users.json
+  go run ./apps/backend/cmd/bootstrap -manifest /secure/path/bootstrap-users.json -confirm
 ```
 
 The command is idempotent by username and never silently resets an existing
@@ -499,7 +499,7 @@ encrypts the connection but does not verify the server hostname; use
 ### 3. Create the first production Superadmin
 
 In a secure editor, prepare a protected file containing only one unique random
-temporary password on one line (8–256 bytes, without surrounding quotes; prefer
+temporary password on one line (12–256 bytes, without surrounding quotes; prefer
 at least 12 characters). Keep the file outside the repository. Do not put the
 password in shell commands, Git, or Railway deployment logs.
 
@@ -545,7 +545,7 @@ role change revokes all of that account's sessions across tenants. Promotion
 alone does not replace a password or set the forced-password-change flag.
 
 For a forgotten password, use a protected file containing only the unique
-temporary password on one line (8–256 bytes, without surrounding quotes). Create
+temporary password on one line (12–256 bytes, without surrounding quotes). Create
 it in a secure editor, then pass it through stdin:
 
 ```sh

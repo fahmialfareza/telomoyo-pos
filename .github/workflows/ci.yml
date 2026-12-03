@@ -43,8 +43,6 @@ jobs:
       APP_ENV: test
       DATABASE_URL: postgres://sewa_motor:test-only-password@localhost:5432/sewa_motor_test?sslmode=disable
       REDIS_URL: redis://localhost:6379/0
-      SESSION_TOKEN_PEPPER: ci-session-token-pepper-at-least-32-bytes
-      TERMINAL_ENROLLMENT_SECRET: ci-terminal-enrollment-secret-32-bytes
       TZ: Asia/Jakarta
     steps:
       - name: Check out repository
