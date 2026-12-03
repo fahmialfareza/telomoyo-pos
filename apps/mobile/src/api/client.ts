@@ -63,6 +63,16 @@ export function getApiBaseUrl(): string {
     environmentUrl ||
     (typeof manifestUrl === "string" ? manifestUrl.trim() : "") ||
     "http://10.0.2.2:8000/api/v1";
+  // Release builds never send the bearer token, signed sync, or QRIS payload
+  // over plain http, even if a build or update shipped a wrong URL.
+  if (!__DEV__ && !/^https:\/\//i.test(configured)) {
+    throw new ApiError({
+      status: 0,
+      code: "INSECURE_API_URL",
+      message:
+        "Alamat server tidak aman. Perbarui aplikasi atau hubungi pengelola.",
+    });
+  }
   return configured.replace(/\/$/, "");
 }
 

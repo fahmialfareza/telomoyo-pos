@@ -8,7 +8,36 @@ const appVersionCode = process.env.EXPO_APP_VERSION_CODE || "1";
 const easProjectId =
   process.env.EXPO_EAS_PROJECT_ID || "a1c4ac91-a553-4ec1-8c37-0824ea42d93d";
 
-export default ({ config }: ConfigContext): ExpoConfig => ({
+const apiUrl =
+  process.env.EXPO_PUBLIC_API_BASE_URL ??
+  process.env.EXPO_PUBLIC_API_URL ??
+  "http://10.0.2.2:8000/api/v1";
+
+/**
+ * Release builds and OTA publishes must point at an https API: the bearer
+ * token, signed sync and the merchant QRIS payload travel over it. Release
+ * Android also blocks cleartext, so an http URL would ship a broken app.
+ * Fail the build or publish instead. This only throws and never changes the
+ * resolved config, so it does not affect the fingerprint runtime version.
+ */
+function assertReleaseApiUrl(): void {
+  const releaseBuild = ["production", "preview"].includes(
+    process.env.EAS_BUILD_PROFILE ?? "",
+  );
+  const releasePublish = process.env.RELEASE_REQUIRE_HTTPS_API === "1";
+  if ((releaseBuild || releasePublish) && !/^https:\/\//i.test(apiUrl)) {
+    throw new Error(
+      `EXPO_PUBLIC_API_BASE_URL must be an https URL for release builds and updates (got "${apiUrl}").`,
+    );
+  }
+}
+
+export default ({ config }: ConfigContext): ExpoConfig => {
+  assertReleaseApiUrl();
+  return expoConfig(config);
+};
+
+const expoConfig = (config: ConfigContext["config"]): ExpoConfig => ({
   ...config,
   name: "Telomoyo POS",
   slug: "telomoyo-pos",
@@ -124,10 +153,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     typedRoutes: false,
   },
   extra: {
-    apiUrl:
-      process.env.EXPO_PUBLIC_API_BASE_URL ??
-      process.env.EXPO_PUBLIC_API_URL ??
-      "http://10.0.2.2:8000/api/v1",
+    apiUrl,
     enableDemoLogin: process.env.EXPO_PUBLIC_ENABLE_DEMO_LOGIN === "true",
     eas: {
       projectId: easProjectId,

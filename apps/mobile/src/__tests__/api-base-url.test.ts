@@ -86,3 +86,39 @@ describe("API base URL configuration", () => {
     );
   });
 });
+
+describe("API base URL in release builds", () => {
+  const globals = globalThis as unknown as { __DEV__: boolean };
+  const originalDev = globals.__DEV__;
+
+  beforeEach(() => {
+    globals.__DEV__ = false;
+    delete process.env["EXPO_PUBLIC_API_URL"];
+  });
+
+  afterEach(() => {
+    globals.__DEV__ = originalDev;
+    if (originalBaseUrl === undefined) {
+      delete process.env["EXPO_PUBLIC_API_BASE_URL"];
+    } else {
+      process.env["EXPO_PUBLIC_API_BASE_URL"] = originalBaseUrl;
+    }
+  });
+
+  it("accepts an https API", () => {
+    process.env["EXPO_PUBLIC_API_BASE_URL"] = "https://api.example.com/api/v1/";
+
+    expect(getApiBaseUrl()).toBe("https://api.example.com/api/v1");
+  });
+
+  it.each(["http://api.example.com/api/v1", "http://10.0.2.2:8000/api/v1"])(
+    "refuses to send credentials to a cleartext API (%s)",
+    (url) => {
+      process.env["EXPO_PUBLIC_API_BASE_URL"] = url;
+
+      expect(() => getApiBaseUrl()).toThrow(
+        expect.objectContaining({ code: "INSECURE_API_URL" }),
+      );
+    },
+  );
+});
