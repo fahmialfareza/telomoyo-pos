@@ -7,7 +7,7 @@
     "seed:superadmin": "go run ./cmd/seed-superadmin",
     "bootstrap:superadmin": "go run ./cmd/bootstrap-superadmin",
     "account:admin": "go run ./cmd/account-admin",
-    "test": "go test ./...",
+    "test": "go test -p 1 ./...",
     "lint": "go vet ./...",
     "check-types": "go test -run '^$' ./...",
     "generate": "go generate ./...",
