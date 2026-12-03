@@ -6,7 +6,9 @@ import (
 	"encoding/base64"
 	"fmt"
 	"strings"
+	"time"
 
+	"github.com/fahmialfareza/sewa-motor-app/apps/backend/internal/port"
 	"golang.org/x/crypto/argon2"
 )
 
@@ -24,10 +26,21 @@ func SetArgon2Concurrency(n int) {
 	argon2Slots = make(chan struct{}, n)
 }
 
-func idKey(password, salt []byte, iterations, memory uint32, parallelism uint8, keyLength uint32) []byte {
-	argon2Slots <- struct{}{}
-	defer func() { <-argon2Slots }()
-	return argon2.IDKey(password, salt, iterations, memory, parallelism, keyLength)
+// argon2SlotWait bounds how long a request queues for a derivation slot, so a
+// login burst sheds load with a retryable error instead of piling up.
+var argon2SlotWait = 10 * time.Second
+
+func idKey(password, salt []byte, iterations, memory uint32, parallelism uint8, keyLength uint32) ([]byte, error) {
+	slots := argon2Slots
+	timer := time.NewTimer(argon2SlotWait)
+	defer timer.Stop()
+	select {
+	case slots <- struct{}{}:
+	case <-timer.C:
+		return nil, port.ErrPasswordHasherBusy
+	}
+	defer func() { <-slots }()
+	return argon2.IDKey(password, salt, iterations, memory, parallelism, keyLength), nil
 }
 
 type Argon2id struct {
@@ -55,7 +68,10 @@ func (a Argon2id) Hash(password string) (string, error) {
 	if _, err := rand.Read(salt); err != nil {
 		return "", fmt.Errorf("read password salt: %w", err)
 	}
-	key := idKey([]byte(password), salt, a.Iterations, a.Memory, a.Parallelism, a.KeyLength)
+	key, err := idKey([]byte(password), salt, a.Iterations, a.Memory, a.Parallelism, a.KeyLength)
+	if err != nil {
+		return "", err
+	}
 	return fmt.Sprintf("$argon2id$v=19$m=%d,t=%d,p=%d$%s$%s",
 		a.Memory,
 		a.Iterations,
@@ -86,7 +102,10 @@ func (a Argon2id) Verify(password, encoded string) (bool, error) {
 	if err != nil || len(expected) < 16 || len(expected) > 128 {
 		return false, fmt.Errorf("invalid argon2id hash")
 	}
-	actual := idKey([]byte(password), salt, iterations, memory, parallelism, uint32(len(expected)))
+	actual, err := idKey([]byte(password), salt, iterations, memory, parallelism, uint32(len(expected)))
+	if err != nil {
+		return false, err
+	}
 	return subtle.ConstantTimeCompare(actual, expected) == 1, nil
 }
 

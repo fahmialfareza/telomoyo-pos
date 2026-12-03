@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"sync"
@@ -57,6 +58,9 @@ func (a Auth) Login(ctx context.Context, input domain.LoginInput) (domain.LoginR
 		return domain.LoginResult{}, err
 	}
 	ok, verifyErr := a.Passwords.Verify(input.Password, user.PasswordHash)
+	if errors.Is(verifyErr, port.ErrPasswordHasherBusy) {
+		return domain.LoginResult{}, domain.NewError(domain.CodeRateLimited, "Server sedang sibuk. Coba lagi sebentar lagi.")
+	}
 	if verifyErr != nil || !ok || !user.IsActive || user.DeletedAt != nil {
 		return domain.LoginResult{}, domain.NewError(domain.CodeInvalidCredentials, "Username atau kata sandi salah")
 	}

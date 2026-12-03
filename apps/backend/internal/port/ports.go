@@ -2,6 +2,7 @@ package port
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/fahmialfareza/sewa-motor-app/apps/backend/internal/domain"
@@ -11,6 +12,10 @@ import (
 type Clock interface {
 	Now() time.Time
 }
+
+// ErrPasswordHasherBusy reports that no password-hashing slot freed up in
+// time; callers should ask the client to retry instead of failing the login.
+var ErrPasswordHasherBusy = errors.New("password hasher busy")
 
 type PasswordHasher interface {
 	Hash(password string) (string, error)

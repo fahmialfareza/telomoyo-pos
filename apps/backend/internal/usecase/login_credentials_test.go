@@ -193,3 +193,25 @@ func TestLoginRejectsOldPasswordAfterConcurrentPasswordChange(t *testing.T) {
 		t.Fatalf("Login error = %v, want INVALID_CREDENTIALS", err)
 	}
 }
+
+type busyPasswords struct{}
+
+func (busyPasswords) Hash(string) (string, error) { return "", port.ErrPasswordHasherBusy }
+func (busyPasswords) Verify(string, string) (bool, error) {
+	return false, port.ErrPasswordHasherBusy
+}
+
+func TestLoginReportsBusyHasherAsRetryable(t *testing.T) {
+	repo := &verifiedLoginRepository{user: domain.UserAuth{User: domain.User{IsActive: true}, PasswordHash: "verified-encoded-hash"}}
+	auth := Auth{
+		Repo: repo, Passwords: busyPasswords{}, Limiter: loginLimiter{},
+		Sessions: &memorySessionIndex{entries: map[string]uuid.UUID{}},
+		Tokens:   fixedAuthTokens{raw: "new-token", replacementHash: []byte("new-hash")},
+	}
+	_, err := auth.Login(context.Background(), domain.LoginInput{
+		Username: "user", Password: "valid-password", ClientProtocolVersion: 3,
+	})
+	if !domain.IsCode(err, domain.CodeRateLimited) || repo.called {
+		t.Fatalf("busy hasher error = %v (session created: %v), want RATE_LIMITED and no session", err, repo.called)
+	}
+}
