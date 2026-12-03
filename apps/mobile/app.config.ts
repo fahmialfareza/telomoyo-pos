@@ -8,26 +8,37 @@ const appVersionCode = process.env.EXPO_APP_VERSION_CODE || "1";
 const easProjectId =
   process.env.EXPO_EAS_PROJECT_ID || "a1c4ac91-a553-4ec1-8c37-0824ea42d93d";
 
-const apiUrl =
-  process.env.EXPO_PUBLIC_API_BASE_URL ??
-  process.env.EXPO_PUBLIC_API_URL ??
-  "http://10.0.2.2:8000/api/v1";
+const explicitApiUrl =
+  process.env.EXPO_PUBLIC_API_BASE_URL ?? process.env.EXPO_PUBLIC_API_URL;
+const apiUrl = explicitApiUrl ?? "http://10.0.2.2:8000/api/v1";
 
 /**
  * Release builds and OTA publishes must point at an https API: the bearer
  * token, signed sync and the merchant QRIS payload travel over it. Release
  * Android also blocks cleartext, so an http URL would ship a broken app.
- * Fail the build or publish instead. This only throws and never changes the
- * resolved config, so it does not affect the fingerprint runtime version.
+ * Fail the build or publish when an explicitly configured URL (EAS
+ * environment or a local .env loaded while bundling) is not https.
+ *
+ * An unset URL is not rejected here: EAS CLI first reads this config before
+ * it loads the EAS environment, so the variable is legitimately absent on
+ * that pass. A bundle that really ships without a URL is still stopped on
+ * device by the runtime https check in getApiBaseUrl.
+ *
+ * This only throws and never changes the resolved config, so it does not
+ * affect the fingerprint runtime version.
  */
 function assertReleaseApiUrl(): void {
   const releaseBuild = ["production", "preview"].includes(
     process.env.EAS_BUILD_PROFILE ?? "",
   );
   const releasePublish = process.env.RELEASE_REQUIRE_HTTPS_API === "1";
-  if ((releaseBuild || releasePublish) && !/^https:\/\//i.test(apiUrl)) {
+  if (
+    (releaseBuild || releasePublish) &&
+    explicitApiUrl !== undefined &&
+    !/^https:\/\//i.test(explicitApiUrl.trim())
+  ) {
     throw new Error(
-      `EXPO_PUBLIC_API_BASE_URL must be an https URL for release builds and updates (got "${apiUrl}").`,
+      `EXPO_PUBLIC_API_BASE_URL must be an https URL for release builds and updates (got "${explicitApiUrl}").`,
     );
   }
 }
