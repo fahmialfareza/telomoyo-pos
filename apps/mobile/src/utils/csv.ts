@@ -1,8 +1,9 @@
 export type CsvCell = string | number;
 
-// Spreadsheet apps execute cells starting with these as formulas. Package and
-// cashier names are user-entered, so prefix them to keep exports inert.
-const FORMULA_PREFIX = /^[=+\-@\t\r]/;
+// Spreadsheet apps execute cells starting with these as formulas, also after
+// leading whitespace and in full-width form (＝ ＋ － ＠). Package and cashier
+// names are user-entered, so prefix such cells to keep exports inert.
+const FORMULA_PREFIX = /^[\s\u3000]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]|^[\t\r]/;
 
 function escapeCell(cell: CsvCell): string {
   if (typeof cell === "number") return String(cell);

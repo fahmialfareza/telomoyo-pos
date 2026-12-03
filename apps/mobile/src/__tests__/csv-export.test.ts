@@ -26,6 +26,15 @@ describe("toCsv", () => {
     const csv = toCsv([["=HYPERLINK(1)", "+62812", "-5", "@SUM(A1)", "Aman"]]);
     expect(csv.slice(1)).toBe("'=HYPERLINK(1),'+62812,'-5,'@SUM(A1),Aman\r\n");
   });
+
+  it("also neutralises formulas after leading whitespace or in full-width form", () => {
+    const csv = toCsv([
+      [" =1+1", "\u3000@SUM(A1)", "＝1+1", "＋62812", "\tTAB", "Nama Kasir"],
+    ]);
+    expect(csv.slice(1)).toBe(
+      "' =1+1,'\u3000@SUM(A1),'＝1+1,'＋62812,'\tTAB,Nama Kasir\r\n",
+    );
+  });
 });
 
 describe("buildTransactionsCsv", () => {
