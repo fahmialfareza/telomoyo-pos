@@ -5,6 +5,10 @@ on:
     - cron: "0 17 * * 6"
   workflow_dispatch:
 
+# The job only talks to Postgres and R2 with its own secrets; it never checks
+# out code or calls the GitHub API, so the GITHUB_TOKEN gets no scopes.
+permissions: {}
+
 jobs:
   backup:
     name: Dump and upload to R2
