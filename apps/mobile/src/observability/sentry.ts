@@ -1,6 +1,8 @@
 import * as Sentry from "@sentry/react-native";
 import * as Updates from "expo-updates";
 
+import { scrubBreadcrumb, scrubEvent } from "@/observability/scrub";
+
 // The DSN is public by design: it only allows sending events to this project.
 const SENTRY_DSN =
   process.env.EXPO_PUBLIC_SENTRY_DSN ??
@@ -16,6 +18,10 @@ Sentry.init({
   // A POS handles customer and payment data: never attach IPs, cookies or
   // request bodies automatically.
   sendDefaultPii: false,
+  // Redact tokens, keys, QRIS payloads and phone numbers from anything that
+  // still reaches an event or breadcrumb.
+  beforeBreadcrumb: (breadcrumb) => scrubBreadcrumb(breadcrumb),
+  beforeSend: (event) => scrubEvent(event),
   // Crash and error reporting only; no performance tracing for now.
   tracesSampleRate: 0,
 });
