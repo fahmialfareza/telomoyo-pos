@@ -11,6 +11,7 @@ import {
   readTerminalIdentity,
   writeTerminalIdentity,
   getOrCreateInstallationId,
+  deleteRetiredTerminalIdentity,
   preserveTerminalIdentity,
   readRetiredTerminalIdentity,
   type TerminalIdentityRecord,
@@ -50,13 +51,25 @@ export async function markTerminalEnrolled(
   );
 }
 
+/**
+ * Rotates away the key of a terminal the server no longer accepts.
+ *
+ * `permanent` means the server revoked the terminal (revokedAt is set), which
+ * it never undoes, so its key can never sign again: it is deleted instead of
+ * kept as a retired copy. A merely inactive terminal keeps the retired copy so
+ * bindServerTerminal can restore it if the server reports it active again.
+ */
 export async function markTerminalRevoked(
   serverTerminalId: string,
   tenantId: string = activeTenantId(),
+  permanent = false,
 ): Promise<void> {
+  if (permanent) {
+    await deleteRetiredTerminalIdentity(tenantId, serverTerminalId);
+  }
   const identity = await getOrCreateTerminalIdentity(tenantId);
   if (identity.serverTerminalId !== serverTerminalId) return;
-  await preserveTerminalIdentity(identity, tenantId);
+  if (!permanent) await preserveTerminalIdentity(identity, tenantId);
   const privateKey = await Crypto.getRandomBytesAsync(32);
   const publicKey = ed25519.getPublicKey(privateKey);
   await writeTerminalIdentity(

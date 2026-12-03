@@ -1,6 +1,9 @@
 import { ed25519 } from "@noble/curves/ed25519.js";
 
-import { bindServerTerminal } from "@/security/terminal-identity";
+import {
+  bindServerTerminal,
+  markTerminalRevoked,
+} from "@/security/terminal-identity";
 import { bytesToBase64, bytesToHex } from "@/security/secure-store";
 
 const TENANT = "00000000-0000-4000-8000-000000000300";
@@ -120,4 +123,32 @@ it("refuses to sign under a terminal whose key the device does not hold", async 
     serverTerminalId: null,
     publicKeyHex: local.publicKeyHex,
   });
+});
+
+it("deletes the key of a permanently revoked terminal instead of keeping it", async () => {
+  mockStore.clear();
+  const enrolled = keyPair();
+  const olderRetired = keyPair();
+  storeIdentity(identityKey, enrolled, "T-9");
+  storeIdentity(`${identityKey}.retired.T-9`, olderRetired, "T-9");
+
+  await markTerminalRevoked("T-9", TENANT, true);
+
+  expect(mockStore.has(`${identityKey}.retired.T-9`)).toBe(false);
+  expect(storedIdentity().serverTerminalId).toBeNull();
+  expect(storedIdentity().publicKeyHex).not.toBe(enrolled.publicKeyHex);
+  expect([...mockStore.values()].join()).not.toContain(enrolled.privateKeyHex);
+});
+
+it("keeps a retired copy when the terminal is only inactive", async () => {
+  mockStore.clear();
+  const enrolled = keyPair();
+  storeIdentity(identityKey, enrolled, "T-8");
+
+  await markTerminalRevoked("T-8", TENANT);
+
+  expect(mockStore.get(`${identityKey}.retired.T-8`)).toContain(
+    enrolled.privateKeyHex,
+  );
+  expect(storedIdentity().serverTerminalId).toBeNull();
 });

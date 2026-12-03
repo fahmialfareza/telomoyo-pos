@@ -402,6 +402,8 @@ async function runSyncInternal(session: Session): Promise<SyncSummary> {
               await markTerminalRevoked(
                 change.aggregateId,
                 session.tenantId ?? undefined,
+                // Only a server revocation timestamp is permanent.
+                typeof terminal?.revokedAt === "string",
               );
               await noticeAccessFailure(session.token, "TERMINAL_REVOKED");
             } else {
