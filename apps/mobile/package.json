@@ -14,8 +14,8 @@
     "lint": "expo lint",
     "test": "jest --runInBand",
     "test:watch": "jest --watch",
-    "update:preview": "eas update --channel preview --environment preview --private-key-path keys/private-key.pem",
-    "update:production": "eas update --channel production --environment production --private-key-path keys/private-key.pem"
+    "update:preview": "eas env:exec preview 'ota publish --channel preview'",
+    "update:production": "eas env:exec production 'ota publish --channel production'"
   },
   "dependencies": {
     "@babel/runtime": "^7.29.7",

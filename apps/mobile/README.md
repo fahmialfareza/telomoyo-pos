@@ -51,8 +51,11 @@ configuration, and an environment-specific API URL.
 
 ## Over-the-air updates
 
-Production and preview builds load JS/asset updates from EAS Update on their
-build's channel. A downloaded update applies on the next cold start; startup
+Production and preview builds load JS/asset updates from our own OTA server
+(`my-code/ota-server`: a Cloudflare Worker at
+`ota.fahmi-alfareza.workers.dev` plus the R2 bucket `ota-telomoyo`, all on the
+free tier) on their build's channel. EAS Update is no longer used; builds made
+before the switch still check EAS until users update. A downloaded update applies on the next cold start; startup
 never waits for the network, so offline devices keep running the bundle they
 have. `runtimeVersion` uses the fingerprint policy, so an update only reaches
 builds with identical native code.
@@ -60,15 +63,22 @@ builds with identical native code.
 - **What can ship OTA:** JS, styles, and assets. Anything that changes the
   fingerprint (new or bumped native dependencies, Expo upgrades, config plugins,
   `app.config.ts` native settings, a new app version) needs a store build via
-  `pnpm release:mobile`. `eas update` publishes to the runtime it computes, so
+  `pnpm release:mobile`. `ota publish` publishes to the runtime it computes, so
   an incompatible update is never delivered to an older build.
 - **Publishing:** test on the preview channel with a preview APK first, then
-  `pnpm update:mobile:preview` / `pnpm update:mobile` from the repo root.
+  `pnpm update:mobile:preview` / `pnpm update:mobile` from the repo root. The
+  scripts run `ota publish` (the CLI from `my-code/ota-server`; install it once
+  with `npm link` in `ota-server/cli`) inside `eas env:exec`, so the bundle gets
+  the EAS environment's variables. Settings are in `ota.config.json`; R2
+  credentials in `~/.config/ota/r2.env`.
+- **Rollback and history:** `ota list --channel production`, then
+  `ota rollback --channel production --platform android` (publishes the previous
+  update again as a new one, live within about a minute).
 - **Code signing:** devices only accept bundles signed by the key matching
   `certs/certificate.pem`. The private key lives at `keys/private-key.pem`
   (gitignored), is stored as the EAS secret file variable
   `EXPO_UPDATES_PRIVATE_KEY`, and is backed up in the password manager. In CI,
-  pass `--private-key-path "$EXPO_UPDATES_PRIVATE_KEY"` instead. Losing the key
+  pass `--private-key-path "$EXPO_UPDATES_PRIVATE_KEY"` to `ota publish` instead. Losing the key
   means a new store build with a new certificate. Dev-client builds embed the
   same certificate, so the dev server must sign its manifests too: `pnpm dev`
   passes `--private-key-path keys/private-key.pem`, and you need that file

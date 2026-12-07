@@ -1,0 +1,10 @@
+{
+  "bucket": "ota-telomoyo",
+  "target": "mobile",
+  "assetsUrl": "https://ota.fahmi-alfareza.workers.dev",
+  "platforms": ["android"],
+  "signed": true,
+  "keyId": "main",
+  "privateKeyPath": "keys/private-key.pem",
+  "certificatePath": "certs/certificate.pem"
+}

@@ -180,11 +180,13 @@ const expoConfig = (config: ConfigContext["config"]): ExpoConfig => ({
   },
   // Updates download in the background and apply on the next cold start, so
   // the app never blocks startup on the network or reloads mid-transaction.
+  // They come from our own OTA server (my-code/ota-server, Cloudflare free
+  // tier), not EAS Update; publish with `pnpm update:preview|production`.
   // Bundles must be signed with keys/private-key.pem (see README).
   updates: easProjectId
     ? {
         enabled: true,
-        url: `https://u.expo.dev/${easProjectId}`,
+        url: "https://ota.fahmi-alfareza.workers.dev/mobile/manifest",
         checkAutomatically: "ON_LOAD",
         fallbackToCacheTimeout: 0,
         codeSigningCertificate: "./certs/certificate.pem",
