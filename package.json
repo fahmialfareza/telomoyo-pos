@@ -27,10 +27,10 @@
     "update:mobile": "RELEASE_REQUIRE_HTTPS_API=1 pnpm --filter @sewa-motor/mobile run update:production"
   },
   "devDependencies": {
-    "@redocly/cli": "^2.0.0",
-    "prettier": "^3.7.4",
-    "turbo": "^2.10.6",
-    "typescript": "5.9.2"
+    "@redocly/cli": "^2.87.0",
+    "prettier": "^3.10.2",
+    "turbo": "^2.11.13",
+    "typescript": "5.9.3"
   },
   "packageManager": "pnpm@9.0.0",
   "engines": {
