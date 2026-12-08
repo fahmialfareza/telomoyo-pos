@@ -1,6 +1,6 @@
 module github.com/fahmialfareza/sewa-motor-app/apps/backend
 
-go 1.26.10
+go 1.27.0
 
 require (
 	github.com/cyberphone/json-canonicalization v0.0.0-20241213102144-19d51d7fe467
