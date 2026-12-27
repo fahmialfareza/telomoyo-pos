@@ -3,6 +3,7 @@ package redisinfra
 import (
 	"context"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"time"
 
@@ -35,6 +36,10 @@ func New(rawURL string, ttl time.Duration) (*Cache, error) {
 	options.MaxRetries = 5
 	options.MinRetryBackoff = 200 * time.Millisecond
 	options.MaxRetryBackoff = 2 * time.Second
+	// Without this, go-redis ignores context deadlines on socket reads and
+	// writes and waits the full Read/WriteTimeout, so the 500ms session-cache
+	// cap only bounded dialing, not a connected-but-silent Redis.
+	options.ContextTimeoutEnabled = true
 	client := redis.NewClient(options)
 	instrumentClient(client, options)
 	return &Cache{client: client, ttl: ttl}, nil
@@ -67,6 +72,28 @@ func (c *Cache) Ping(ctx context.Context) error {
 // cold-start retry budget on every authenticated request.
 const sessionCacheTimeout = 500 * time.Millisecond
 
+// reportSessionCacheError reports a session-index failure. Hitting
+// sessionCacheTimeout is the designed fallback while the serverless Redis
+// wakes from sleep (the request continues against PostgreSQL), so it is
+// logged as a warning instead of a New Relic error; anything else is a real
+// failure and is reported.
+func reportSessionCacheError(ctx context.Context, err error, operation string) {
+	if !isSessionCacheTimeout(err) {
+		observability.NoticeError(ctx, err, operation)
+		return
+	}
+	observability.Logger().
+		WithContext(ctx).
+		WithFields(observability.DataScopeLogFields(ctx)).
+		WithError(err).
+		WithField("operation", operation).
+		Warn("Redis session cache timed out; falling back to PostgreSQL")
+}
+
+func isSessionCacheTimeout(err error) bool {
+	return errors.Is(err, context.DeadlineExceeded)
+}
+
 func (c *Cache) Get(ctx context.Context, tokenHash []byte) (uuid.UUID, bool) {
 	defer observability.StartSegment(ctx, "Redis.GetSession")()
 	ctx, cancel := context.WithTimeout(ctx, sessionCacheTimeout)
@@ -74,7 +101,7 @@ func (c *Cache) Get(ctx context.Context, tokenHash []byte) (uuid.UUID, bool) {
 	value, err := c.client.Get(ctx, c.key(tokenHash)).Result()
 	if err != nil {
 		if err != redis.Nil {
-			observability.NoticeError(ctx, err, "get Redis session")
+			reportSessionCacheError(ctx, err, "get Redis session")
 		}
 		return uuid.Nil, false
 	}
@@ -90,7 +117,7 @@ func (c *Cache) Set(ctx context.Context, tokenHash []byte, sessionID uuid.UUID) 
 	ctx, cancel := context.WithTimeout(ctx, sessionCacheTimeout)
 	defer cancel()
 	if err := c.client.Set(ctx, c.key(tokenHash), sessionID.String(), c.ttl).Err(); err != nil {
-		observability.NoticeError(ctx, err, "set Redis session")
+		reportSessionCacheError(ctx, err, "set Redis session")
 	}
 }
 
@@ -99,7 +126,7 @@ func (c *Cache) Delete(ctx context.Context, tokenHash []byte) {
 	ctx, cancel := context.WithTimeout(ctx, sessionCacheTimeout)
 	defer cancel()
 	if err := c.client.Del(ctx, c.key(tokenHash)).Err(); err != nil {
-		observability.NoticeError(ctx, err, "delete Redis session")
+		reportSessionCacheError(ctx, err, "delete Redis session")
 	}
 }
 
